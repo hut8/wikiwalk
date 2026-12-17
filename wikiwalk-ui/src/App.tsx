@@ -5,9 +5,11 @@ import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Unstable_Grid2";
-import ForwardIcon from "@mui/icons-material/Forward";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import GitHubIcon from "@mui/icons-material/GitHub";
+import {
+    ArrowDownward as ArrowDownwardIcon,
+    Forward as ForwardIcon,
+    GitHub as GitHubIcon,
+} from "@mui/icons-material";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 

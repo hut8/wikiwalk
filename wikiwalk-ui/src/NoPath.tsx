@@ -1,6 +1,6 @@
 import { Box, Button, Link, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
-import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import { SwapHoriz as SwapHorizIcon } from "@mui/icons-material";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Page } from "./service";
