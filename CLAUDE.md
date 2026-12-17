@@ -53,6 +53,7 @@ The project uses two main storage systems:
 - **Test**: `cargo test --verbose`
 - **Lint (UI)**: `cd wikiwalk-ui && npm run lint`
 - **Build (UI)**: `cd wikiwalk-ui && npm run build`
+- **Browser tests (UI)**: `cd wikiwalk-ui && npm run test:e2e` (first time: `npx playwright install chromium`). All external requests are faked in `e2e/fixtures.ts`
 
 ## Git Workflow
 - Always do work on an appropriate new branch, never directly on `main`. Before making the first change for a task, create a descriptively named branch from an up-to-date `main` (e.g. `git switch -c remove-search-results-graph`).
