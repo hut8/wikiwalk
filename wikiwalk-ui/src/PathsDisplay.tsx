@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Link, Paper } from "@mui/material";
 import Grid from '@mui/material/Unstable_Grid2'; // Grid version 2
 import Divider from '@mui/material/Divider';
@@ -30,10 +31,10 @@ function PathDisplay({ path }: { path: Page[] }) {
       <Paper elevation={8} sx={{ p: 2, mb: 2, height: "90%" }}>
         <List>
           {path.map((page, i) => (
-            <>
-              <PagePathDisplay key={page.id} page={page} />
+            <Fragment key={page.id}>
+              <PagePathDisplay page={page} />
               {(i + 1 !== path.length) && <Divider variant="inset" component="li" />}
-            </>
+            </Fragment>
           ))}
         </List>
       </Paper>
