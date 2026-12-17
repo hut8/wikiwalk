@@ -6,7 +6,9 @@ use futures::stream::StreamExt;
 use itertools::Itertools;
 use serde::Deserialize;
 
-fn create_http_client() -> reqwest::Client {
+/// Wikimedia rejects requests that do not have a User-Agent, so use this for all
+/// requests to them instead of reqwest's default client, which does not send one
+pub fn create_http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent("wikiwalk/0.1.0 (https://wikiwalk.app; liambowen@gmail.com) reqwest/0.12.12")
         .build()

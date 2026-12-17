@@ -4,10 +4,12 @@ use itertools::Itertools;
 // use indicatif::{ProgressBar, ProgressStyle};
 use reqwest::{
     header::{HeaderMap, HeaderValue},
-    Client,
+    Client, StatusCode,
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::min, collections::HashMap, fs::File, io::Write, path::Path};
+use std::{collections::HashMap, fs::File, io::Write, path::Path};
+
+use crate::api::create_http_client;
 
 /// Look back this many days for the oldest dump
 pub static OLDEST_DUMP: u64 = 60;
@@ -15,16 +17,13 @@ pub static OLDEST_DUMP: u64 = 60;
 static DUMP_INDEX_URL: &str = "https://dumps.wikimedia.org/index.json";
 
 pub async fn find_latest() -> Option<DumpStatus> {
-    let client = Client::default();
-    let dump_index_response = client
-        .get(DUMP_INDEX_URL)
-        .send()
-        .await
-        .ok()
-        .and_then(|res| res.error_for_status().ok());
-    let dump_index = match dump_index_response {
-        Some(res) => res.json::<DumpIndex>().await.ok(),
-        None => None,
+    let client = create_http_client();
+    let dump_index = match fetch_dump_index(&client).await {
+        Ok(ix) => Some(ix),
+        Err(err) => {
+            log::error!("failed to fetch dump index: {err}");
+            None
+        }
     }
     .map(|ix| ix.wikis.enwiki)
     .and_then(|ix| match ix.jobs.done() {
@@ -60,11 +59,25 @@ pub async fn find_latest() -> Option<DumpStatus> {
                 }
             }
             Err(err) => {
-                log::info!("dump status error: {err:?}");
+                // Most days have no dump, so only other errors are a problem
+                let not_found = err
+                    .downcast_ref::<reqwest::Error>()
+                    .and_then(|err| err.status())
+                    == Some(StatusCode::NOT_FOUND);
+                if not_found {
+                    log::info!("no dump for {date:?}");
+                } else {
+                    log::error!("failed to fetch dump status for {date:?}: {err}");
+                }
             }
         }
     }
     None
+}
+
+async fn fetch_dump_index(client: &Client) -> Result<DumpIndex, anyhow::Error> {
+    let response = client.get(DUMP_INDEX_URL).send().await?;
+    Ok(response.error_for_status()?.json().await?)
 }
 
 pub async fn fetch_dump_status_for_date(
@@ -86,7 +99,7 @@ pub async fn fetch_dump_status_for_date(
 
 pub async fn fetch_dump(dump_dir: &Path, status: DumpStatus) -> Result<(), anyhow::Error> {
     log::info!("fetching dump for {status:?}");
-    let client = Client::default();
+    let client = create_http_client();
     let jobs = [
         status.jobs.redirect_table,
         status.jobs.page_table,
@@ -177,6 +190,13 @@ pub async fn fetch_file(
 
     // Partial resume support
     let offset = match std::fs::metadata(&sink_path) {
+        Ok(metadata) if metadata.len() > total_size => {
+            log::warn!(
+                "{} is larger than expected; downloading it again",
+                sink_path.display()
+            );
+            0
+        }
         Ok(metadata) => {
             if metadata.len() == total_size {
                 // pb.finish_with_message(format!(
@@ -204,19 +224,24 @@ pub async fn fetch_file(
     let mut headers = HeaderMap::new();
     if offset > 0 {
         let header_val =
-            HeaderValue::from_str(format!("{}-", offset).as_str()).expect("construct range header");
+            HeaderValue::from_str(&format!("bytes={offset}-")).expect("construct range header");
         headers.insert(reqwest::header::RANGE, header_val);
     }
     let res = client.get(url).headers(headers).send().await?;
     res.error_for_status_ref()?;
 
+    // The server may ignore the range and send the whole file, in which case it
+    // has to replace what we already have
+    let resuming = res.status() == StatusCode::PARTIAL_CONTENT;
+
     // download chunks
     let mut file = File::options()
-        .append(true)
-        .read(true)
+        .write(true)
+        .append(resuming)
+        .truncate(!resuming)
         .create(true)
         .open(&sink_path)?;
-    let mut downloaded: u64 = 0;
+    let mut downloaded: u64 = if resuming { offset } else { 0 };
     let mut stream = res.bytes_stream();
 
     while let Some(chunk_state) = stream.next().await {
@@ -225,9 +250,11 @@ pub async fn fetch_file(
             err
         })?;
         file.write_all(&chunk)?;
-        let new = min(downloaded + (chunk.len() as u64), total_size);
-        downloaded = new;
-        // pb.set_position(new);
+        downloaded += chunk.len() as u64;
+        // pb.set_position(downloaded);
+    }
+    if downloaded != total_size {
+        anyhow::bail!("expected {total_size} bytes from {url}, but have {downloaded}");
     }
 
     // pb.finish_with_message(format!(
@@ -371,4 +398,103 @@ pub struct DumpFileInfo {
     pub url: String,
     pub md5: String,
     pub sha1: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    use super::*;
+
+    const NAME: &str = "dump.gz";
+
+    /// Downloads a file of `total_size` bytes from a server that gives a fixed
+    /// response, starting with `existing` already on disk. Returns the result,
+    /// the request the server received, and what is on disk afterwards.
+    async fn download(
+        test: &str,
+        existing: Option<&str>,
+        total_size: i64,
+        status: &str,
+        body: &str,
+    ) -> (Result<(), anyhow::Error>, String, String) {
+        let dir: PathBuf =
+            std::env::temp_dir().join(format!("wikiwalk-fetch-{test}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        if let Some(existing) = existing {
+            std::fs::write(dir.join(NAME), existing).unwrap();
+        }
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/{NAME}", listener.local_addr().unwrap());
+        let response = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                request.push(socket.read_u8().await.unwrap());
+            }
+            socket.write_all(response.as_bytes()).await.unwrap();
+            String::from_utf8(request).unwrap().to_lowercase()
+        });
+
+        let info = DumpFileInfo {
+            size: total_size,
+            ..Default::default()
+        };
+        let client = create_http_client();
+        let result = fetch_file(&client, &url, &dir, &NAME.to_owned(), &info).await;
+        let request = server.await.unwrap();
+        let contents = std::fs::read_to_string(dir.join(NAME)).unwrap_or_default();
+        std::fs::remove_dir_all(&dir).unwrap();
+        (result, request, contents)
+    }
+
+    #[tokio::test]
+    async fn identifies_itself() {
+        let (result, request, contents) = download("new", None, 6, "200 OK", "abcdef").await;
+        result.unwrap();
+        assert!(request.contains("user-agent: wikiwalk"), "{request}");
+        assert!(!request.contains("range:"), "{request}");
+        assert_eq!(contents, "abcdef");
+    }
+
+    #[tokio::test]
+    async fn resumes_partial_download() {
+        let (result, request, contents) =
+            download("resume", Some("abc"), 6, "206 Partial Content", "def").await;
+        result.unwrap();
+        assert!(request.contains("range: bytes=3-"), "{request}");
+        assert_eq!(contents, "abcdef");
+    }
+
+    #[tokio::test]
+    async fn starts_over_when_server_ignores_range() {
+        let (result, _, contents) = download("ignored", Some("abc"), 6, "200 OK", "abcdef").await;
+        result.unwrap();
+        assert_eq!(contents, "abcdef");
+    }
+
+    #[tokio::test]
+    async fn replaces_oversized_file() {
+        let (result, request, contents) =
+            download("oversized", Some("abcabcdef"), 6, "200 OK", "abcdef").await;
+        result.unwrap();
+        assert!(!request.contains("range:"), "{request}");
+        assert_eq!(contents, "abcdef");
+    }
+
+    #[tokio::test]
+    async fn rejects_incomplete_download() {
+        let (result, _, _) = download("short", None, 6, "200 OK", "abc").await;
+        assert!(result.is_err());
+    }
 }
