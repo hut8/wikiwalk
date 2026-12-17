@@ -9,5 +9,13 @@
   "errorMessage": "Algo salió mal",
   "dataFrom": "Datos del {{date}}",
   "searchingConnections": "Buscando {{edgeCount}} conexiones entre {{vertexCount}} páginas.",
-  "languageSelector": "Idioma"
+  "languageSelector": "Idioma",
+  "graphHint": "Pasa el cursor sobre una página para seguir sus caminos. Haz clic para abrirla en Wikipedia.",
+  "graphMorePages": "+{{pages}} páginas más",
+  "graphPathShare": "En {{paths}} de {{total}} caminos",
+  "graphShowFewer": "Mostrar menos páginas",
+  "noPathTitle": "No hay camino de {{source}} a {{target}}",
+  "noPathExplanation": "Seguimos todos los enlaces posibles y nunca llegamos. Pero los enlaces van en un solo sentido, así que el viaje de vuelta quizá funcione.",
+  "noPathReverse": "Probar el viaje inverso",
+  "noPathWhatLinksHere": "Ver qué enlaza a {{target}} en Wikipedia"
 }
