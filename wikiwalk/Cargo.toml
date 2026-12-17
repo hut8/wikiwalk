@@ -28,4 +28,4 @@ thiserror = "2.0.18"
 anyhow = "1.0.102"
 
 [build-dependencies]
-vergen = { version = "8.3.2", features = ["gitoxide", "git"] }
+vergen-gitcl = "9.1"
