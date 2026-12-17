@@ -57,8 +57,6 @@ export type Vertex = {
   color?: string;
   top: boolean;
   rank?: number;
-  x?: number;
-  y?: number;
 };
 
 export type Edge = {
@@ -127,95 +125,6 @@ export async function topGraph(): Promise<GraphPayload> {
   }
 
   return data;
-}
-
-export function pathsGraph(pd: PagePaths): GraphPayload {
-  const SPACE_SIZE = 8192;
-  const LEFT_MARGIN = 50; // Minimal margin to push source to far left
-  const RIGHT_MARGIN = 50; // Minimal margin to push target to far right
-  const VERTICAL_PADDING = 400;
-
-  // Find source and target nodes (first and last in any path)
-  const sourceIds = new Set(pd.paths.map(p => p[0].id.toString()));
-  const targetIds = new Set(pd.paths.map(p => p[p.length - 1].id.toString()));
-
-  // Track node positions: map from node id to {depth, pathIndices}
-  const nodeInfo = new Map<string, {depth: number, pathIndices: Set<number>}>();
-
-  // Calculate depth for each node
-  let maxDepth = 0;
-  pd.paths.forEach((path, pathIndex) => {
-    path.forEach((page, depth) => {
-      const id = page.id.toString();
-      maxDepth = Math.max(maxDepth, depth);
-
-      if (!nodeInfo.has(id)) {
-        nodeInfo.set(id, {depth, pathIndices: new Set([pathIndex])});
-      } else {
-        nodeInfo.get(id)!.pathIndices.add(pathIndex);
-      }
-    });
-  });
-
-  // Calculate positions
-  const horizontalSpan = SPACE_SIZE - LEFT_MARGIN - RIGHT_MARGIN;
-  const verticalSpan = SPACE_SIZE - 2 * VERTICAL_PADDING;
-  const numPaths = pd.paths.length;
-
-  const vertexMap: Record<string, Vertex> = {};
-
-  pd.paths.flatMap((x) => x).forEach((page) => {
-    const id = page.id.toString();
-    if (vertexMap[id]) return; // Already processed
-
-    const info = nodeInfo.get(id)!;
-    const depth = info.depth;
-
-    // Mark source and target nodes with top=true and rank for label visibility
-    const isSource = sourceIds.has(id);
-    const isTarget = targetIds.has(id);
-    const rank = isSource ? 2 : isTarget ? 1 : 0;
-
-    // X position: force source to far left, target to far right, others based on depth
-    let x = LEFT_MARGIN;
-    if (isSource) {
-      x = LEFT_MARGIN;
-    } else if (isTarget) {
-      x = SPACE_SIZE - RIGHT_MARGIN;
-    } else {
-      x = LEFT_MARGIN + (depth / Math.max(1, maxDepth)) * horizontalSpan;
-    }
-
-    // Y position: average of all paths this node belongs to
-    const avgPathIndex = Array.from(info.pathIndices).reduce((a, b) => a + b, 0) / info.pathIndices.size;
-    const y = VERTICAL_PADDING + (avgPathIndex / Math.max(1, numPaths - 1)) * verticalSpan;
-
-    vertexMap[page.id] = {
-      id,
-      top: isSource || isTarget,
-      title: page.title,
-      x,
-      y,
-      rank,
-    };
-  });
-
-  const vertexes = Object.values(vertexMap);
-
-  const makeEdges = (path: Page[]) =>
-    path
-      .slice(0, -1)
-      .map((currentPage, ix) => {
-        const source = currentPage.id.toString();
-        const target = path[ix + 1].id.toString();
-        return {source, target};
-      });
-
-  const edges: Edge[] = pd.paths.map(makeEdges).flat();
-  return {
-    edges,
-    vertexes,
-  };
 }
 
 export async function findPaths(

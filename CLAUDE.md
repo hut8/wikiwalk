@@ -54,6 +54,10 @@ The project uses two main storage systems:
 - **Lint (UI)**: `cd wikiwalk-ui && npm run lint`
 - **Build (UI)**: `cd wikiwalk-ui && npm run build`
 
+## Git Workflow
+- Always do work on an appropriate new branch, never directly on `main`. Before making the first change for a task, create a descriptively named branch from an up-to-date `main` (e.g. `git switch -c remove-search-results-graph`).
+- If already on a branch for the same task, keep using it.
+
 ## Development Workflow
 1. Import Wikipedia dumps using the `tool` binary
 2. Build graph database from imported data
