@@ -1,4 +1,4 @@
-import { Box, Link, Paper } from "@mui/material";
+import { Link, Paper } from "@mui/material";
 import Grid from '@mui/material/Unstable_Grid2'; // Grid version 2
 import Divider from '@mui/material/Divider';
 import List from '@mui/material/List';
@@ -42,9 +42,6 @@ function PathDisplay({ path }: { path: Page[] }) {
 }
 
 export function PathsDisplay({ paths }: { paths: PagePaths }) {
-  if (paths.count === 0) {
-    return <Box>No paths found</Box>
-  }
   return (
     <>
       <Grid container justifyContent={"center"}>

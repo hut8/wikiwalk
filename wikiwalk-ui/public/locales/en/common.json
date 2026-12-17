@@ -13,5 +13,9 @@
   "graphHint": "Hover over a page to trace its paths. Click to open it on Wikipedia.",
   "graphMorePages": "+{{pages}} more pages",
   "graphPathShare": "On {{paths}} of {{total}} paths",
-  "graphShowFewer": "Show fewer pages"
+  "graphShowFewer": "Show fewer pages",
+  "noPathTitle": "No path from {{source}} to {{target}}",
+  "noPathExplanation": "We followed every link we could and never got there. Links only go one way, though, so the trip back might still work.",
+  "noPathReverse": "Try the reverse trip",
+  "noPathWhatLinksHere": "See what links to {{target}} on Wikipedia"
 }

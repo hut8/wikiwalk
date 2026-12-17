@@ -12,11 +12,12 @@ import GitHubIcon from "@mui/icons-material/GitHub";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { PageInput } from "./PageInput";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Page } from "./service";
 import { Await, useLoaderData, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PathsDisplay } from "./PathsDisplay";
+import { NoPath } from "./NoPath";
 import { PathLoaderData } from "./loaders";
 import { Activity } from "./Activity";
 import { StatusPanel } from "./StatusPanel";
@@ -34,6 +35,8 @@ export default function App() {
     const { pagePaths, source, target, dbStatus } =
         useLoaderData() as PathLoaderData;
     const navigate = useNavigate();
+    // The pages that were searched for, which the inputs may have moved on from
+    const searchedPages = useMemo(() => Promise.all([source, target]), [source, target]);
 
     const setTitle = useCallback((sourcePage: Page, targetPage: Page) => {
         document.title = (() => {
@@ -172,7 +175,15 @@ export default function App() {
                             resolve={pagePaths}
                             children={(paths) => {
                                 if (!paths) return null;
-                                return <PathsDisplay paths={paths} />;
+                                if (paths.count > 0) return <PathsDisplay paths={paths} />;
+                                return (
+                                    <Await
+                                        resolve={searchedPages}
+                                        children={([from, to]) => from && to &&
+                                            <NoPath key={`${from.id}-${to.id}`} source={from} target={to} />}
+                                        errorElement={<div>{t('errorMessage')}</div>}
+                                    />
+                                );
                             }}
                             errorElement={<div>{t('errorMessage')}</div>}
                         />
