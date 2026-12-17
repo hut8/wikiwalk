@@ -13,7 +13,6 @@ use clap::{Parser, Subcommand};
 use crossbeam::channel::{Receiver, Sender};
 use edge_db_builder::{AdjacencySet, EdgeProcDB};
 use itertools::Itertools;
-use reqwest::Client;
 use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::{Index, Table, TableCreateStatement};
 use sea_orm::{
@@ -1042,7 +1041,7 @@ async fn main() {
         }
         Command::Fetch { dump_date } => {
             let dump_status = match dump_date {
-                Some(date) => fetch::fetch_dump_status_for_date(&Client::default(), &date)
+                Some(date) => fetch::fetch_dump_status_for_date(&api::create_http_client(), &date)
                     .await
                     .map_or_else(
                         |err| {
