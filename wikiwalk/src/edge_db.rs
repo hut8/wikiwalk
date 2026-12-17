@@ -15,13 +15,18 @@ impl EdgeDB {
         }
     }
 
+    /// Reads the links to and from a page. A page that is not in the database,
+    /// such as one created after the dump was taken, has none.
     pub fn read_edges(&self, vertex_id: u32) -> AdjacencyList {
-        let index_offset: usize = ((u64::BITS / 8) * vertex_id) as usize;
-        let offset: usize = u64::from_le_bytes(
-            self.vertex_al_ix[index_offset..index_offset + 8]
-                .try_into()
-                .unwrap(),
-        ) as usize;
+        const ENTRY_SIZE: usize = size_of::<u64>();
+        let index_offset = vertex_id as usize * ENTRY_SIZE;
+        let Some(entry) = self
+            .vertex_al_ix
+            .get(index_offset..index_offset + ENTRY_SIZE)
+        else {
+            return AdjacencyList::default();
+        };
+        let offset = u64::from_le_bytes(entry.try_into().unwrap()) as usize;
         AdjacencyList::read(&self.vertex_al[offset..])
     }
 
@@ -116,5 +121,59 @@ impl AdjacencyList {
 
     pub fn is_empty(&self) -> bool {
         self.incoming.is_empty() && self.outgoing.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use memmap2::{Mmap, MmapMut};
+
+    use super::EdgeDB;
+    use crate::bfs::breadth_first_search;
+
+    fn mmap(data: &[u8]) -> Mmap {
+        let mut map = MmapMut::map_anon(data.len()).unwrap();
+        map.copy_from_slice(data);
+        map.make_read_only().unwrap()
+    }
+
+    /// A database of pages 0 to 3, linked 1 -> 2 -> 3
+    fn edge_db() -> EdgeDB {
+        let lists: [(&[u32], &[u32]); 4] = [(&[], &[]), (&[2], &[]), (&[3], &[1]), (&[], &[2])];
+        let mut al: Vec<u8> = Vec::new();
+        let mut ix: Vec<u8> = Vec::new();
+        for (outgoing, incoming) in lists {
+            ix.extend((al.len() as u64).to_le_bytes());
+            let words = [&[0xCAFECAFE], outgoing, &[0], incoming, &[0]].concat();
+            al.extend(words.into_iter().flat_map(u32::to_le_bytes));
+        }
+        EdgeDB::new(mmap(&al), mmap(&ix))
+    }
+
+    #[test]
+    fn reads_edges_of_known_pages() {
+        let edges = edge_db().read_edges(2);
+        assert_eq!(edges.outgoing, [3]);
+        assert_eq!(edges.incoming, [1]);
+        // The last page in the index
+        assert_eq!(edge_db().read_edges(3).incoming, [2]);
+    }
+
+    #[test]
+    fn pages_past_the_end_of_the_index_have_no_edges() {
+        // 1 << 29 is where the offset no longer fits in 32 bits, and would wrap
+        // around to the start of the index
+        for id in [4, 1 << 29, (1 << 29) + 2, u32::MAX] {
+            assert!(edge_db().read_edges(id).is_empty(), "page {id}");
+        }
+    }
+
+    #[test]
+    fn searches_involving_unknown_pages_find_no_paths() {
+        let db = edge_db();
+        assert_eq!(breadth_first_search(1, 3, &db), [[1, 2, 3]]);
+        assert!(breadth_first_search(1, 99, &db).is_empty());
+        assert!(breadth_first_search(99, 1, &db).is_empty());
+        assert!(breadth_first_search(98, 99, &db).is_empty());
     }
 }
