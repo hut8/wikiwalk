@@ -7,14 +7,12 @@ fn main() {
         .canonicalize()
         .expect("wikiwalk-ui directory should exist");
     let ui_dist = ui_dir.join("dist");
-    
+
     if std::env::var("WIKIWALK_SKIP_FRONTEND_BUILD").is_ok() {
-        static_files::resource_dir(ui_dist)
-            .build()
-            .unwrap();
+        static_files::resource_dir(ui_dist).build().unwrap();
         return;
     }
-    
+
     NpmBuild::new(ui_dir)
         .install()
         .unwrap() // runs npm install
