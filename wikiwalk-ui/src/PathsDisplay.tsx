@@ -8,6 +8,7 @@ import ListItemText from '@mui/material/ListItemText';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
 
 import { Page, PagePaths } from "./service";
+import { PathGraph } from "./PathGraph";
 
 function PagePathDisplay({ page }: { page: Page }) {
   return (
@@ -53,6 +54,7 @@ export function PathsDisplay({ paths }: { paths: PagePaths }) {
           </Paper>
         </Grid>
       </Grid>
+      <PathGraph paths={paths} />
       <Grid container direction={"row"} gap={4} justifyContent={"space-between"} alignItems={"stretch"} wrap="wrap">
         {paths.paths.map(path => (
           <PathDisplay key={path.map(p => p.id).join("-")} path={path} />

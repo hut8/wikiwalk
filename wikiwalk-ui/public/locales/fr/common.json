@@ -9,5 +9,9 @@
   "errorMessage": "Quelque chose s'est mal passé",
   "dataFrom": "Données du {{date}}",
   "searchingConnections": "Recherche de {{edgeCount}} connexions entre {{vertexCount}} pages.",
-  "languageSelector": "Langue"
+  "languageSelector": "Langue",
+  "graphHint": "Survolez une page pour suivre ses chemins. Cliquez pour l'ouvrir sur Wikipédia.",
+  "graphMorePages": "+{{pages}} autres pages",
+  "graphPathShare": "Sur {{paths}} des {{total}} chemins",
+  "graphShowFewer": "Afficher moins de pages"
 }

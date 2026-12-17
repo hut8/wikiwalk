@@ -9,5 +9,9 @@
   "errorMessage": "Algo salió mal",
   "dataFrom": "Datos del {{date}}",
   "searchingConnections": "Buscando {{edgeCount}} conexiones entre {{vertexCount}} páginas.",
-  "languageSelector": "Idioma"
+  "languageSelector": "Idioma",
+  "graphHint": "Pasa el cursor sobre una página para seguir sus caminos. Haz clic para abrirla en Wikipedia.",
+  "graphMorePages": "+{{pages}} páginas más",
+  "graphPathShare": "En {{paths}} de {{total}} caminos",
+  "graphShowFewer": "Mostrar menos páginas"
 }

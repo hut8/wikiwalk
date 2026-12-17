@@ -9,5 +9,9 @@
   "errorMessage": "Something went wrong",
   "dataFrom": "Data from {{date}}",
   "searchingConnections": "Searching {{edgeCount}} connections between {{vertexCount}} pages.",
-  "languageSelector": "Language"
+  "languageSelector": "Language",
+  "graphHint": "Hover over a page to trace its paths. Click to open it on Wikipedia.",
+  "graphMorePages": "+{{pages}} more pages",
+  "graphPathShare": "On {{paths}} of {{total}} paths",
+  "graphShowFewer": "Show fewer pages"
 }
