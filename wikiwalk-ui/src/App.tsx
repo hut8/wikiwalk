@@ -52,9 +52,9 @@ export default function App() {
     useEffect(() => {
         (async () => {
             const [s, t] = await Promise.all([source, target]);
-            s && setSourcePage(s);
-            t && setTargetPage(t);
-            s && t && setTitle(s, t);
+            if (s) setSourcePage(s);
+            if (t) setTargetPage(t);
+            if (s && t) setTitle(s, t);
         })();
     }, [source, target, setTitle]);
 
