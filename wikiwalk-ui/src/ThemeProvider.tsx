@@ -1,14 +1,6 @@
-import { createContext, useMemo, useState, useEffect, useCallback, ReactNode } from 'react';
+import { useMemo, useState, useEffect, useCallback, ReactNode } from 'react';
 import { ThemeProvider as MuiThemeProvider, createTheme, CssBaseline } from '@mui/material';
-
-type ThemeMode = 'light' | 'dark';
-
-interface ThemeContextType {
-    mode: ThemeMode;
-    toggleTheme: () => void;
-}
-
-export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import { ThemeContext, ThemeMode } from './ThemeContext';
 
 interface ThemeProviderProps {
     children: ReactNode;
